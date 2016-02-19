@@ -18,7 +18,7 @@ B3 should be *10 times faster than LLVM* while still *operate the same level of 
 - **Mu**: Not designed with memory footprint in mind. The in-memory representation of the IR is an implementation detail.
 
 **type system**
-- **[B3 IR](https://webkit.org/docs/b3/intermediate-representation.html)**: void, int32, int64, float, double. No references, pointers, aggregate types nor opaque types. Integers are used as addresses.
+- **[B3 IR](https://webkit.org/docs/b3/intermediate-representation.html)**: void, int32, int64, float, double. No heap references. No aggregate types. Integers are used as addresses.
 - **Mu IR**: Has object references, pointers, aggregate types, etc.
 
 **basic operations**
@@ -31,5 +31,9 @@ B3 should be *10 times faster than LLVM* while still *operate the same level of 
 **Memory operations**
 - **B3**: Load and Store with either Int32 or Int64 as addresses.
 - **Mu**: Load, Store, CmpXchg and AtomicRMW with `iref<T>` or `ptr<T>`. `ptr<T>` can be converted from `int<n>`.
+
+**GC**
+- **B3**: Does not abstract over GC.
+- **Mu**: It does.
 
 # Influence to Mu
