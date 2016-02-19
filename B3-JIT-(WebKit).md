@@ -36,4 +36,43 @@ B3 should be *10 times faster than LLVM* while still *operate the same level of 
 - **B3**: Does not abstract over GC.
 - **Mu**: It does.
 
+# B3's patchpoint
+
+In short, patchpoint is like inline assembly: it lets the client insert arbitrary **machine code** into the B3 IR.
+
+Unlike LLVM, B3 patchpoints integrate deeply into the compiler, giving the client a MacroAssembler to populate the code and not limiting the size of patchpoints. Like GCC's inline assembly, patchpoints can also specify which SSA values (in B3 IR) are accessible in the machine code, and specify which machine registers those values should be in.
+
+Patchpoint is a powerful mechanism. With the power to insert arbitrary machine code, the client can implement many advanced features, such as custom calling conventions, self-modifying code, and traps/watchpoints (which the blog refers to as "OSR").
+
+Typically OSR points are placed after a guard. In LLVM and Mu, such pattern has to be expressed as a CMP, a BRANCH and a TRAP. B3 introduced the CheckXxx family of instructions:
+- `Patchpoint(keepalives)`: (unconditionally) Execute custom machine code.
+- `Check(cond, keepalives)`: Execute custom machine code when `cond` is false.
+- `CheckAdd(op1, op2, keepalives)`: Execute custom machine code when `op1+op2` overflows.
+- `CheckSub`, `CheckMul`: ditto
+
+To program the patchpoint to be a TRAP, the client just needs to generate machine code that behaves like a TRAP, and use its arguments as keep-alive variables. The Check and CheckXxx instructions do not break the basic block, and are not allowed to fall through once the abnormal path is taken.
+
+Patchpoints also allows reserving some NOPs so that it can be patched to a JMP or INT later. The original blog considers "code-patching" and "checking" simply as two ways to implement traps (JavaScript is single-threaded), while Mu consider WATCHPOINT as a mechanism to trigger traps between different threads and is not supposed to be used to trap the thread itself.
+
 # Influence to Mu
+
+## Conditional traps without breaking basic blocks
+
+Mu was not designed with minimising the number of basic blocks in mind. The `Check` in B3 needed to be CMP, BRANCH2 and then TRAP. But a conditional trap can be introduced to the Mu IR: `%rv = CONDTRAP %cond <T> KEEPALIVES(...)`. A flag can be used to indicate this instruction cannot continue: `CONDTRAP [#NO_CONT] %cond <> KEEPALIVES(...)`. That flag will give undefined behaviours if the stack is re-bound without performing OSR to remove the current frame.
+
+The `#NO_CONT` flag can be helpful for subsequent Mu IR instructions that can benefit from the fact that `%cond` is true. Currently we don't know any such Mu IR instructions, yet. Most relevant optimisations, such as eliminating NULL checks, can be done by the client.
+
+## Unreachable code
+
+Currently the Mu IR does not have an "unreachable" instruction. The idiom is to throw an exception. But adding an "UNREACHABLE" instruction may be helpful to the backend.
+
+## BinOp with overflow handling
+
+Binary operations may take a flag so that it will return additional boolean values to indicate certain events. For example: 
+```
+(%z %sign_ovf) = ADD [#SIGN_OVF] <@i64> %x %y
+CONDTRAP [#NO_CONT] %sign_ovf <> KEEPALIVES(%z)
+```
+If signed overflow occured, `%sign_ovf` will be 1 and the trap will be triggered.
+
+TODO: Create an Issue for BinOp with flags.
