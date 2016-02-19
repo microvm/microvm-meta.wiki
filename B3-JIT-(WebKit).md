@@ -25,8 +25,8 @@ B3 should be *10 times faster than LLVM* while still *operate the same level of 
 - Both B3 and Mu IR have BinOps, Comparisons, Conversions, Branch and Switch. Both B3 and Mu use the goto-with-values form (B3 uses "Upsilon functions" to "assign" values to Phi-nodes.).
 
 **Function call**
-- **B3**: Can only call C functions (`CCall`)
-- **Mu**: Can call both Mu functions (`CALL`) and C functions (`CCALL`).
+- **B3**: Can only call C functions (`CCall`). Custom calling conventions are possible via Patchpoints.
+- **Mu**: Can call both Mu functions (`CALL`) and C functions (`CCALL`). Mu implementations may support more calling conventions in addition to the C callconv, but the client cannot customise it.
 
 **Memory operations**
 - **B3**: Load and Store with either Int32 or Int64 as addresses.
